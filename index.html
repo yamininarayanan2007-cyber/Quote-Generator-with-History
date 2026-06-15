@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Quote Generator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Georgia', serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; padding: 2rem; }
+    h1 { text-align: center; font-size: 1.8rem; color: #94a3b8; letter-spacing: 0.08em; text-transform: uppercase; font-size: 1rem; margin-bottom: 0.3rem; }
+    .hero-title { text-align: center; font-size: 2.4rem; color: #f8fafc; margin-bottom: 2rem; }
+    .quote-box { max-width: 680px; margin: 0 auto 2.5rem; background: #1e293b; border-radius: 20px; padding: 3rem 2.5rem; text-align: center; border: 1px solid #334155; position: relative; overflow: hidden; }
+    .quote-box::before { content: '"'; position: absolute; top: -0.5rem; left: 1.5rem; font-size: 8rem; color: #334155; font-family: Georgia; line-height: 1; pointer-events: none; }
+    .quote-text { font-size: 1.35rem; line-height: 1.7; color: #f1f5f9; font-style: italic; position: relative; z-index: 1; min-height: 60px; }
+    .quote-author { margin-top: 1.2rem; color: #64748b; font-size: 0.95rem; font-style: normal; letter-spacing: 0.05em; }
+    .quote-author span { color: #7c3aed; font-weight: 600; }
+    .btn-row { display: flex; justify-content: center; gap: 1rem; margin-top: 1.8rem; }
+    .btn { padding: 0.7rem 2rem; border-radius: 10px; font-size: 0.95rem; cursor: pointer; border: none; font-family: 'Segoe UI', sans-serif; font-weight: 600; transition: transform 0.15s, opacity 0.2s; }
+    .btn:hover { transform: translateY(-2px); }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: linear-gradient(135deg, #7c3aed, #4f46e5); color: white; }
+    .btn-outline { background: transparent; border: 1px solid #334155; color: #94a3b8; }
+    .btn-outline:hover { border-color: #7c3aed; color: #c4b5fd; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .history-section { max-width: 680px; margin: 0 auto; }
+    .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .history-header h2 { color: #64748b; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.1em; font-family: 'Segoe UI', sans-serif; }
+    .clear-btn { background: none; border: none; color: #ef4444; font-size: 0.8rem; cursor: pointer; font-family: 'Segoe UI', sans-serif; }
+    .clear-btn:hover { text-decoration: underline; }
+    .history-list { display: flex; flex-direction: column; gap: 0.7rem; }
+    .history-item { background: #1e293b; border: 1px solid #1e293b; border-radius: 10px; padding: 1rem 1.2rem; display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: start; }
+    .history-item:hover { border-color: #334155; }
+    .hi-content { font-size: 0.9rem; color: #cbd5e1; font-style: italic; line-height: 1.5; }
+    .hi-author { font-size: 0.78rem; color: #7c3aed; margin-top: 0.3rem; }
+    .hi-time { font-size: 0.72rem; color: #475569; text-align: right; white-space: nowrap; }
+    .loading { color: #64748b; text-align: center; padding: 1rem; font-family: 'Segoe UI', sans-serif; font-size: 0.9rem; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .loading { animation: pulse 1.5s infinite; }
+  </style>
+</head>
+<body>
+  <h1>✨ Wisdom Engine</h1>
+  <p class="hero-title">Quote Generator</p>
+
+  <div class="quote-box">
+    <div class="quote-text" id="quoteText">Click below to fetch your first quote.</div>
+    <div class="quote-author" id="quoteAuthor"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="fetchBtn" onclick="fetchQuote()">✦ New Quote</button>
+    </div>
+  </div>
+
+  <div class="history-section">
+    <div class="history-header">
+      <h2>History</h2>
+      <button class="clear-btn" onclick="clearHistory()">Clear All</button>
+    </div>
+    <div class="history-list" id="historyList">
+      <div class="loading">Loading history...</div>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:5003';
+
+    async function fetchQuote() {
+      const btn = document.getElementById('fetchBtn');
+      const qt = document.getElementById('quoteText');
+      const qa = document.getElementById('quoteAuthor');
+      btn.disabled = true;
+      qt.textContent = 'Fetching a quote...';
+      qa.innerHTML = '';
+      try {
+        const res = await fetch(`${API}/quote/random`);
+        const q = await res.json();
+        qt.textContent = q.content;
+        qa.innerHTML = `— <span>${q.author}</span>`;
+        loadHistory();
+      } catch (e) {
+        qt.textContent = 'Could not connect to server. Is the backend running?';
+      }
+      btn.disabled = false;
+    }
+
+    async function loadHistory() {
+      const res = await fetch(`${API}/quote/history`);
+      const items = await res.json();
+      const list = document.getElementById('historyList');
+      if (items.length === 0) {
+        list.innerHTML = '<div class="loading" style="animation:none">No history yet</div>';
+        return;
+      }
+      list.innerHTML = items.map(q => `
+        <div class="history-item">
+          <div>
+            <div class="hi-content">"${escapeHtml(q.content)}"</div>
+            <div class="hi-author">— ${escapeHtml(q.author || 'Unknown')}</div>
+          </div>
+          <div class="hi-time">${new Date(q.fetched_at).toLocaleTimeString()}</div>
+        </div>`).join('');
+    }
+
+    async function clearHistory() {
+      if (!confirm('Clear all quote history?')) return;
+      await fetch(`${API}/quote/history`, { method: 'DELETE' });
+      loadHistory();
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>
